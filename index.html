@@ -21,12 +21,12 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #ctl button.on{background:#2f6fe0;border-color:#2f6fe0}
 #ctl input{width:48px;text-transform:uppercase}
 #ctl small{display:block;color:#9aa4b5;font-size:12px;margin-top:4px}
-#bar{right:16px;bottom:16px;width:360px;padding:6px 12px;z-index:400}
+#bar{right:16px;bottom:16px;width:380px;padding:6px 12px;z-index:400}
 #bar .r1{display:flex;justify-content:space-between;font-size:18px;font-weight:700}
 #bar .r2{display:flex;gap:10px;align-items:center}
 #bar .m{width:40px;height:38px;background:#20283a;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
 #bar .cnt{background:#d63a2c;border-radius:3px;padding:2px 8px;font-size:15px;font-weight:700;margin-left:auto}
-#bot{position:absolute;right:16px;bottom:70px;width:300px;height:380px;z-index:450;pointer-events:none}
+#bot{position:absolute;right:16px;bottom:128px;width:300px;height:380px;z-index:450;pointer-events:none}
 #ov{position:absolute;left:0;right:0;top:0;z-index:900;transform:translateY(-130%);transition:transform .45s cubic-bezier(.2,.9,.2,1);pointer-events:none}
 #ov.show{transform:translateY(0)}
 #ov .in{margin:14px auto 0;width:min(900px,92vw);background:#c4271a;border:3px solid #fff;border-radius:6px;box-shadow:0 0 40px #ff2a1a;display:flex;align-items:stretch;overflow:hidden}
@@ -37,6 +37,16 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #ov .t1{font-size:38px;font-weight:700;line-height:40px}
 #ov .t2{font-size:22px;line-height:24px;opacity:.95}
 .leaflet-container{background:#10161c}
+#bar .wis{flex:1;line-height:20px}
+#bar .wis small{font-size:11px;color:#9aa4b5;display:block}
+#bar .sc{font-size:36px;font-weight:700}
+#bar .lb{font-size:17px;font-weight:700;margin-left:4px}
+#bar .tr{height:6px;background:#2a3350;border-radius:3px;margin:3px 0 0;overflow:hidden}
+#bar .tr i{display:block;height:100%;width:0;background:#ffb02e;transition:width .6s}
+#bar .cts{display:flex;flex-direction:column;gap:2px;width:92px}
+#bar .cts div{background:#232b3d;border-radius:3px;padding:1px 8px;font-size:13px;font-weight:700;display:flex;justify-content:space-between}
+#bar .cts .cnt{background:#d63a2c;margin:0;font-size:14px}
+#bar .sp{font-size:12px;color:#9aa4b5;padding:2px 0 0}
 </style>
 </head>
 <body>
@@ -51,7 +61,10 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <small id="rs">MRMS · IEM q2-hsr composite</small>
 </div>
 <canvas id="bot" width="300" height="380" aria-label="MaximusBot"></canvas>
-<div id="bar" class="panel"><div class="r1"><span>MAXIMUSBOT · UNITED STATES</span><span id="clk"></span></div><div class="r2"><div class="m">M</div><span style="font-size:15px;color:#9aa4b5">NWS TORNADO WARNINGS</span><div class="cnt" id="cnt">0 TORNADO</div></div></div>
+<div id="bar" class="panel"><div class="r1"><span>MAXIMUSBOT · UNITED STATES</span><span id="clk"></span></div><div class="r2"><div class="m">M</div>
+<div class="wis"><small>WIS WEATHER INTENSITY SCORE</small><span class="sc" id="wsc">--</span><span class="lb" id="wlb"></span><div class="tr"><i id="wbar"></i></div></div>
+<div class="cts"><div class="cnt" id="cnt"><span id="cntn">0</span><span>TORNADO</span></div><div><span id="wsev">0</span><span>SEVERE</span></div><div><span id="wchs">0</span><span>CHASERS</span></div></div></div>
+<div class="sp" id="wsp">Loading intensity…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -93,7 +106,7 @@ async function poll(){
 }
 function mins(p){return Math.max(0,Math.round((new Date(p.expires)-Date.now())/60000))}
 function render(){
-  $('cnt').textContent=current.length+' TORNADO';
+  $('cntn').textContent=current.length;
   if(!current.length){$('area').textContent='No active tornado warnings';$('sub').textContent='Updated '+new Date().toLocaleTimeString();return}
   const p=current[0].properties;
   $('area').textContent=p.areaDesc;
@@ -110,6 +123,25 @@ $('test').onclick=()=>announce({areaDesc:'York County, SC',expires:new Date(Date
 addEventListener('keydown',e=>{if(e.key==='t'&&document.activeElement.tagName!=='INPUT')$('test').click()});
 poll();setInterval(poll,30000);setInterval(render,15000);
 setInterval(()=>$('clk').textContent=new Date().toLocaleString([], {hour:'numeric',minute:'2-digit',weekday:'short',month:'short',day:'numeric'}),1000);
+
+
+/* Weather Intensity Score */
+const WIS_URL='https://7d569f7d-9d47-4648-a42b-08669a1fec4b.lovableproject.com/api/public/weather-intensity';
+async function pollWis(){
+  try{
+    const w=await (await fetch(WIS_URL)).json();
+    const pct=Math.max(0,Math.min(100,Number(w.percentage)||0));
+    $('wsc').textContent=Number(w.score).toFixed(1);
+    $('wlb').textContent=pct<25?'QUIET':pct<50?'ELEVATED':pct<75?'SEVERE':'EXTREME';
+    $('wbar').style.width=pct+'%';
+    $('wsev').textContent=(w.severityBreakdown||{}).severe??0;
+    $('wchs').textContent=w.stormChasers?w.stormChasers.liveCount:0;
+    $('wsp').textContent=pct+'% of threshold ('+w.threshold+') · '+w.scoredAlerts+' alerts scored · '+new Date(w.updatedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    if(w.refreshIntervalSeconds)wisEvery=w.refreshIntervalSeconds*1000;
+  }catch(e){$('wsp').textContent='Intensity score unavailable'}
+  setTimeout(pollWis,wisEvery);
+}
+let wisEvery=120000;pollWis();
 
 /* MaximusBot (Three.js) */
 const bot=(()=>{
