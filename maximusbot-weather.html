@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MaximusBot Weather</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'Barlow Condensed',sans-serif;color:#fff}
+#map{position:absolute;inset:0}
+.panel{position:absolute;z-index:500;background:rgba(18,24,38,.93);border-radius:4px;box-sizing:border-box}
+#top{left:16px;top:16px;width:min(560px,60vw);padding:0}
+#top .hd{display:flex;align-items:stretch;height:48px;font-size:28px;font-weight:700}
+#top .lv{background:#d63a2c;padding:0 16px;display:flex;align-items:center;white-space:nowrap}
+#top .ar{padding:0 14px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:22px}
+#top .sub{padding:6px 14px;font-size:16px;color:#c9d0dc}
+#ctl{right:16px;top:16px;padding:10px 12px;width:260px}
+#ctl h3{margin:0 0 6px;font-size:20px}
+#ctl button,#ctl select,#ctl input{font:600 15px 'Barlow Condensed',sans-serif;border:1px solid #3a4560;background:#1d2740;color:#fff;border-radius:3px;padding:4px 8px;margin:2px 2px 2px 0}
+#ctl button.on{background:#2f6fe0;border-color:#2f6fe0}
+#ctl input{width:48px;text-transform:uppercase}
+#ctl small{display:block;color:#9aa4b5;font-size:12px;margin-top:4px}
+#bar{right:16px;bottom:16px;width:360px;padding:6px 12px;z-index:400}
+#bar .r1{display:flex;justify-content:space-between;font-size:18px;font-weight:700}
+#bar .r2{display:flex;gap:10px;align-items:center}
+#bar .m{width:40px;height:38px;background:#20283a;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
+#bar .cnt{background:#d63a2c;border-radius:3px;padding:2px 8px;font-size:15px;font-weight:700;margin-left:auto}
+#bot{position:absolute;right:16px;bottom:70px;width:300px;height:380px;z-index:450;pointer-events:none}
+#ov{position:absolute;left:0;right:0;top:0;z-index:900;transform:translateY(-130%);transition:transform .45s cubic-bezier(.2,.9,.2,1);pointer-events:none}
+#ov.show{transform:translateY(0)}
+#ov .in{margin:14px auto 0;width:min(900px,92vw);background:#c4271a;border:3px solid #fff;border-radius:6px;box-shadow:0 0 40px #ff2a1a;display:flex;align-items:stretch;overflow:hidden}
+#ov.show .in{animation:fl 0.9s infinite alternate}
+@keyframes fl{from{background:#c4271a}to{background:#7d120b}}
+#ov .tag{background:#fff;color:#c4271a;font-size:20px;font-weight:700;padding:10px 18px;display:flex;align-items:center;letter-spacing:1px}
+#ov .tx{padding:10px 18px;min-width:0}
+#ov .t1{font-size:38px;font-weight:700;line-height:40px}
+#ov .t2{font-size:22px;line-height:24px;opacity:.95}
+.leaflet-container{background:#10161c}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="ov" role="alert"><div class="in"><div class="tag">NEW</div><div class="tx"><div class="t1">TORNADO WARNING ISSUED</div><div class="t2" id="ovtx"></div></div></div></div>
+<div id="top" class="panel"><div class="hd"><div class="lv">TORNADO WARNING</div><div class="ar" id="area">Checking NWS…</div></div><div class="sub" id="sub">Connecting to api.weather.gov</div></div>
+<div id="ctl" class="panel">
+<h3>RADAR</h3>
+<button id="bm" class="on">MRMS</button><button id="bl">Local radar</button>
+<div id="loc" style="display:none">Site <input id="site" value="GSP" maxlength="3"> <select id="prod"><option value="N0B">Reflectivity</option><option value="N0G">Velocity</option></select></div>
+<button id="test">Test alert</button>
+<small id="rs">MRMS · IEM q2-hsr composite</small>
+</div>
+<canvas id="bot" width="300" height="380" aria-label="MaximusBot"></canvas>
+<div id="bar" class="panel"><div class="r1"><span>MAXIMUSBOT · UNITED STATES</span><span id="clk"></span></div><div class="r2"><div class="m">M</div><span style="font-size:15px;color:#9aa4b5">NWS TORNADO WARNINGS</span><div class="cnt" id="cnt">0 TORNADO</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const IEM='https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/';
+const $=id=>document.getElementById(id);
+const map=L.map('map',{zoomControl:false}).setView([35.0,-81.0],8);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+const radar=L.tileLayer('',{opacity:.8,maxZoom:12,attribution:'Radar: Iowa Environmental Mesonet'}).addTo(map);
+const warnLayer=L.layerGroup().addTo(map);
+let mode='mrms';
+function radarUrl(){
+  const t='?t='+Math.floor(Date.now()/120000);
+  if(mode==='mrms')return IEM+'q2-hsr/{z}/{x}/{y}.png'+t;
+  const s=($('site').value||'GSP').toUpperCase();
+  return IEM+'ridge::'+s+'-'+$('prod').value+'-0/{z}/{x}/{y}.png'+t;
+}
+function setRadar(){
+  radar.setUrl(radarUrl());
+  $('rs').textContent=mode==='mrms'?'MRMS · IEM q2-hsr composite':'Local · '+$('site').value.toUpperCase()+' '+$('prod').value;
+}
+$('bm').onclick=()=>{mode='mrms';$('bm').className='on';$('bl').className='';$('loc').style.display='none';setRadar()};
+$('bl').onclick=()=>{mode='local';$('bl').className='on';$('bm').className='';$('loc').style.display='block';setRadar()};
+$('site').onchange=$('prod').onchange=setRadar;
+setRadar();setInterval(setRadar,120000);
+
+/* NWS alerts */
+const seen=new Set();let first=true,current=[];
+async function poll(){
+  try{
+    const r=await fetch('https://api.weather.gov/alerts/active?event=Tornado%20Warning');
+    const j=await r.json();
+    current=j.features||[];
+    warnLayer.clearLayers();
+    L.geoJSON(current.filter(f=>f.geometry),{style:{color:'#ff3b2f',weight:3,fillColor:'#c4271a',fillOpacity:.35}}).addTo(warnLayer);
+    current.forEach(f=>{if(!seen.has(f.id)){seen.add(f.id);if(!first)announce(f.properties)}});
+    first=false;render();
+  }catch(e){$('sub').textContent='Could not reach api.weather.gov — retrying'}
+}
+function mins(p){return Math.max(0,Math.round((new Date(p.expires)-Date.now())/60000))}
+function render(){
+  $('cnt').textContent=current.length+' TORNADO';
+  if(!current.length){$('area').textContent='No active tornado warnings';$('sub').textContent='Updated '+new Date().toLocaleTimeString();return}
+  const p=current[0].properties;
+  $('area').textContent=p.areaDesc;
+  $('sub').textContent='Expires in '+mins(p)+' min · '+(p.senderName||'NWS')+(current.length>1?' · +'+(current.length-1)+' more':'');
+}
+let ovT;
+function announce(p){
+  $('ovtx').textContent=p.areaDesc+' · until '+new Date(p.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  $('ov').classList.add('show');clearTimeout(ovT);ovT=setTimeout(()=>$('ov').classList.remove('show'),14000);
+  bot.alertUntil=performance.now()+14000;beep();
+}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=d?1100:880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.12,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
+$('test').onclick=()=>announce({areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()});
+addEventListener('keydown',e=>{if(e.key==='t'&&document.activeElement.tagName!=='INPUT')$('test').click()});
+poll();setInterval(poll,30000);setInterval(render,15000);
+setInterval(()=>$('clk').textContent=new Date().toLocaleString([], {hour:'numeric',minute:'2-digit',weekday:'short',month:'short',day:'numeric'}),1000);
+
+/* MaximusBot (Three.js) */
+const bot=(()=>{
+  const cv=$('bot'),W=300,H=380;
+  const rd=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+  rd.setPixelRatio(devicePixelRatio);rd.setSize(W,H,false);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,W/H,.1,50);
+  cam.position.set(0,1.3,9.5);cam.lookAt(0,1.3,0);
+  sc.add(new THREE.AmbientLight(0xffffff,.75));
+  const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(3,5,6);sc.add(dl);
+  const pl=new THREE.PointLight(0x8fd3f5,.6);pl.position.set(-4,1,4);sc.add(pl);
+  const M=(c,r=.35,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:.1,emissive:e});
+  const shell=M(0xdfe2e7),dark=M(0x0c0c10,.15),cyan=M(0x8fd3f5,.3,0x2a7fa8),eyeM=M(0x9fe0ff,.3,0x3aa0d0),red=M(0xe8553d,.6),white=M(0xffffff,.7),gray=M(0xb8bcc4);
+  function mesh(g,m,x,y,z,s,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(s)o.scale.set(...s);p.add(o);return o}
+  const sph=new THREE.SphereGeometry(1,32,24),cyl=new THREE.CylinderGeometry(1,1,1,24);
+  const root=new THREE.Group();sc.add(root);
+  const body=mesh(sph,M(0xe6e8ec),0,-.1,0,[.9,1.1,.8],root);
+  /* M on chest */
+  const c2=document.createElement('canvas');c2.width=c2.height=256;const g=c2.getContext('2d');
+  g.strokeStyle='#8fd3f5';g.lineWidth=34;g.lineCap='round';g.lineJoin='round';
+  g.beginPath();g.moveTo(52,208);g.lineTo(52,56);g.lineTo(128,150);g.lineTo(204,56);g.lineTo(204,208);g.stroke();
+  const tx=new THREE.CanvasTexture(c2);
+  const chest=new THREE.Mesh(new THREE.PlaneGeometry(.8,.8),new THREE.MeshBasicMaterial({map:tx,transparent:true}));
+  chest.position.set(0,-.25,.79);root.add(chest);
+  [-1,1].forEach(s=>mesh(sph,cyan,s*.88,.4,0,[.26,.26,.26],root));
+  const armL=new THREE.Group(),armR=new THREE.Group();
+  armL.position.set(-.88,.4,0);armR.position.set(.88,.4,0);root.add(armL,armR);
+  mesh(cyl,gray,-.1,-.4,0,[.14,.85,.14],armL).rotation.z=-.5;
+  const aR=mesh(cyl,gray,.1,-.4,0,[.14,.85,.14],armR);aR.rotation.z=.5;
+  armL.rotation.z=0;
+  /* head */
+  const head=new THREE.Group();head.position.y=1.9;root.add(head);
+  mesh(sph,shell,0,0,0,[1.25,1.1,1.05],head);
+  mesh(sph,dark,0,-.05,.85,[.88,.52,.4],head);
+  const eyes=[-.3,.3].map(x=>mesh(sph,eyeM,x,-.05,1.2,[.13,.3,.12],head));
+  [-1,1].forEach(s=>{
+    const ear=mesh(cyl,gray,s*1.3,-.05,0,[.36,.28,.36],head);ear.rotation.z=Math.PI/2;
+    mesh(cyl,gray,s*1.0,1.3,0,[.06,1,.06],head);
+    mesh(new THREE.BoxGeometry(.2,.3,.2),cyan,s*1.0,1.85,0,null,head);
+  });
+  const mic=new THREE.Mesh(new THREE.TorusGeometry(.55,.03,8,24,Math.PI),dark);
+  mic.position.set(-.8,-.55,.55);mic.rotation.z=Math.PI;head.add(mic);
+  mesh(sph,cyan,-.5,-1.1,.62,[.14,.14,.14],head);
+  const hat=new THREE.Group();hat.position.set(0,.85,0);hat.rotation.z=-.12;head.add(hat);
+  mesh(new THREE.ConeGeometry(1,1.5,32),red,0,.75,0,null,hat);
+  const brim=mesh(new THREE.TorusGeometry(1.02,.22,16,40),white,0,0,0,null,hat);brim.rotation.x=Math.PI/2;
+  mesh(sph,white,0,1.5,0,[.24,.24,.24],hat);
+  const mouse={x:0,y:0};
+  addEventListener('mousemove',e=>{mouse.x=(e.clientX/innerWidth-.5)*2;mouse.y=(e.clientY/innerHeight-.5)*2});
+  const api={alertUntil:0};
+  let blink=0;
+  rd.setAnimationLoop(now=>{
+    const t=now/1000,al=now<api.alertUntil;
+    root.position.y=Math.sin(t*(al?6:2))*.06;
+    head.rotation.y+=((-mouse.x*.5)-head.rotation.y)*.06;
+    head.rotation.x+=((mouse.y*.25)-head.rotation.x)*.06;
+    if(now>blink+4000){blink=now}
+    const bl=now-blink<130?.1:1;eyes.forEach(e=>e.scale.y=.3*bl);
+    eyeM.color.set(al?0xff5a4a:0x9fe0ff);eyeM.emissive.set(al?0xc01a10:0x3aa0d0);
+    armR.rotation.z=al?-2.4+Math.sin(t*10)*.35:0;
+    rd.render(sc,cam);
+  });
+  return api;
+})();
+</script>
+</body>
+</html>
