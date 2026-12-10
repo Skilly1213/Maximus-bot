@@ -47,6 +47,21 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #bar .cts div{background:#232b3d;border-radius:3px;padding:1px 8px;font-size:13px;font-weight:700;display:flex;justify-content:space-between}
 #bar .cts .cnt{background:#d63a2c;margin:0;font-size:14px}
 #bar .sp{font-size:12px;color:#9aa4b5;padding:2px 0 0}
+#ctl label{font-size:15px;display:inline-block;margin-right:8px}
+.tmpm{font:700 24px 'Barlow Condensed',sans-serif;color:#fff;text-align:center;white-space:nowrap;line-height:20px;text-shadow:0 0 4px #000,0 0 6px #000,0 1px 2px #000}
+.tmpm small{display:block;font-size:15px;font-weight:600}
+#cam{left:16px;bottom:16px;width:min(560px,56vw);z-index:600;display:none;padding:0;overflow:hidden}
+#cam.show{display:block}
+#cam .ch{display:flex;align-items:center;height:44px;font-size:22px;font-weight:700}
+#cam .live{background:#d63a2c;height:100%;display:flex;align-items:center;padding:0 14px;font-size:17px}
+#cam .nm{padding:0 12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cam .src{font-size:11px;color:#9aa4b5;padding-right:4px;white-space:nowrap}
+#cam .x{background:none;border:0;color:#fff;font-size:20px;padding:0 12px;cursor:pointer}
+#cam video{width:100%;aspect-ratio:16/9;background:#000;display:block}
+#camerr{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(0,0,0,.7);font-size:20px}
+#cam .cf{display:flex;justify-content:space-between;padding:6px 12px;gap:8px}
+#cam .cf b{font-size:24px;display:block;line-height:24px}
+#cam .cf span{color:#9aa4b5;font-size:11px;letter-spacing:.5px}
 #tg{display:none}
 @media(max-width:700px){
 #top{left:8px;right:8px;top:8px;width:auto}
@@ -54,6 +69,7 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #top .lv{max-width:52%;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
 #top .ar{font-size:16px;padding:0 10px}
 #top .sub{font-size:13px;padding:4px 10px}
+#cam{left:8px;right:8px;width:auto;bottom:auto;top:132px}
 #ctl{right:8px;top:88px;width:auto;max-width:calc(100vw - 16px);padding:6px 8px}
 #tg{display:block}
 #cbody{display:none;width:min(260px,80vw)}
@@ -74,8 +90,16 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <button id="tg">☰ Layers &amp; alerts</button>
 <div id="cbody">
 <h3>RADAR</h3>
-<button id="bm" class="on">MRMS</button><button id="bl">Local radar</button>
+<button id="bm" class="on">MRMS</button><button id="bl">Local radar</button><button id="bd">Models</button>
 <div id="loc" style="display:none">Site <input id="site" value="GSP" maxlength="3"> <select id="prod"><option value="N0B">Reflectivity</option><option value="N0G">Velocity</option></select></div>
+<div id="mdl" style="display:none"><select id="mp" style="max-width:100%">
+<option value="hrrr::REFD">HRRR · simulated reflectivity</option>
+<option value="hrrr::REFP">HRRR · reflectivity + precip type</option>
+<option value="q2-n1p">MRMS · 1-hr precip</option>
+<option value="q2-p24h">MRMS · 24-hr precip</option>
+<option value="temps">Temperatures · cities</option></select>
+<div id="mhw">Forecast <input id="mh" type="range" min="0" max="18" value="0" style="width:110px;vertical-align:middle;padding:0"> <span id="mhl">+0h</span></div></div>
+<label><input type="checkbox" id="cc" checked> Cameras</label><label><input type="checkbox" id="ca" checked> Auto cam</label>
 <h3 style="margin-top:8px">ALERT FOCUS</h3>
 <select id="af" style="max-width:100%">
 <option value="event=Tornado%20Warning" data-s="TORNADO">Tornado Warnings</option>
@@ -89,6 +113,9 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <button id="test">Test alert</button>
 <small id="rs">MRMS · IEM q2-hsr composite</small>
 </div></div>
+<div id="cam" class="panel"><div class="ch"><div class="live">● LIVE</div><div class="nm" id="camn"></div><div class="src" id="cams"></div><button class="x" id="camx" aria-label="Close camera">✕</button></div>
+<div style="position:relative"><video id="camv" muted playsinline autoplay></video><div id="camerr">Stream unavailable</div></div>
+<div class="cf"><div><b id="cd1">--</b><span id="cd1l">FROM ALERT</span></div><div><b id="cd2">--</b><span>DETECTION</span></div><div><b id="cd3">--</b><span>STORM MOTION</span></div></div></div>
 <canvas id="bot" width="300" height="380" aria-label="MaximusBot"></canvas>
 <div id="bar" class="panel"><div class="r1"><span>MAXIMUSBOT · UNITED STATES</span><span id="clk"></span></div><div class="r2"><div class="m">M</div>
 <div class="wis"><small>WIS WEATHER INTENSITY SCORE</small><span class="sc" id="wsc">--</span><span class="lb" id="wlb"></span><div class="tr"><i id="wbar"></i></div></div>
@@ -96,6 +123,7 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <div class="sp" id="wsp">Loading intensity…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
 <script>
 /* CONFIG: paste your MapTiler key here */
 const MAPTILER_KEY='ZyvDVGBEwoLGDri8q3Nb',MAP_ID='01a240ed-b2f5-73ef-8eef-76619c08af91';
@@ -106,20 +134,96 @@ L.tileLayer('https://api.maptiler.com/maps/'+MAP_ID+'/{z}/{x}/{y}.png?key='+MAPT
 L.control.zoom({position:'bottomleft'}).addTo(map);
 const radar=L.tileLayer('',{opacity:.8,maxZoom:12,attribution:'Radar: Iowa Environmental Mesonet'}).addTo(map);
 const warnLayer=L.layerGroup().addTo(map);
+/* Cameras (scriptkitty relay) */
+const CAM_URL='https://scriptkitty.cafe/relay/atmosx/cameras';
+const camLayer=L.layerGroup(),camR=L.canvas({padding:.5});let cams=[],camHls=null,curCam=null;
+async function loadCams(){
+  try{
+    cams=(await (await fetch(CAM_URL)).json()).features||[];
+    cams.forEach(f=>{const [lng,lat]=f.geometry.coordinates,ch=f.properties.model==='USER';
+      L.circleMarker([lat,lng],{renderer:camR,radius:ch?8:4,color:'#fff',weight:ch?2:1,fillColor:ch?'#ffb02e':'#2f6fe0',fillOpacity:.95}).on('click',()=>openCam(f)).addTo(camLayer)});
+    syncCams();
+  }catch(e){}
+}
+function syncCams(){const on=$('cc').checked&&map.getZoom()>=7;if(on)camLayer.addTo(map);else map.removeLayer(camLayer)}
+map.on('zoomend',syncCams);$('cc').onchange=syncCams;
+function openCam(f){
+  const p=f.properties,v=$('camv');curCam=f;
+  $('camn').textContent=p.name;$('cams').textContent=p.model==='USER'?'STORM CHASER · '+p.source:'TRAFFIC CAMERA';
+  $('camerr').style.display='none';
+  if(camHls){camHls.destroy();camHls=null}
+  if(window.Hls&&Hls.isSupported()){camHls=new Hls({lowLatencyMode:true});camHls.loadSource(p.stream_url);camHls.attachMedia(v);camHls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)$('camerr').style.display='flex'})}
+  else if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=p.stream_url}
+  else $('camerr').style.display='flex';
+  v.muted=true;v.play().catch(()=>{});
+  $('cam').classList.add('show');updCamStats();
+}
+$('camx').onclick=()=>{$('cam').classList.remove('show');if(camHls){camHls.destroy();camHls=null}$('camv').removeAttribute('src');curCam=null};
+const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const cdir=d=>dirs[Math.round((((d%360)+360)%360)/22.5)%16];
+function bearing(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b.lng-a.lng))*Math.cos(r(b.lat)),x=Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lng-a.lng));return(Math.atan2(y,x)*180/Math.PI+360)%360}
+function updCamStats(){
+  if(!curCam)return;
+  const [lng,lat]=curCam.geometry.coordinates,cp=L.latLng(lat,lng);
+  const f=current.length?current[idx%current.length]:null;
+  if(!f||!f.geometry){$('cd1').textContent=$('cd2').textContent=$('cd3').textContent='--';$('cd1l').textContent='NO ALERT POLYGON';return}
+  const c=L.geoJSON(f).getBounds().getCenter(),p=f.properties,pr=p.parameters||{};
+  $('cd1').textContent=Math.round(map.distance(c,cp)/1609.34)+' MI '+cdir(bearing(c,cp));
+  $('cd1l').textContent='OF THE '+p.event.toUpperCase();
+  $('cd2').textContent=String((pr.tornadoDetection||[])[0]||p.severity||'--').toUpperCase();
+  const m=/(\d+)DEG\.\.\.(\d+)KT/.exec((pr.eventMotionDescription||[])[0]||'');
+  $('cd3').textContent=m?cdir(+m[1]+180)+' '+Math.round(m[2]*1.15078)+' MPH':'--';
+}
+function nearestCam(c){let best=null,bd=1e9;cams.forEach(f=>{const [lng,lat]=f.geometry.coordinates,d=Math.abs(lat-c.lat)+Math.abs(lng-c.lng)*.8;if(d<bd){bd=d;best=f}});return bd<1.2?best:null}
+function focusAlert(f){
+  if(!f||!f.geometry)return null;
+  const b=L.geoJSON(f).getBounds();
+  map.flyToBounds(b,{duration:5,padding:[90,90],maxZoom:10,easeLinearity:.15});
+  return b.getCenter();
+}
+loadCams();
+
+/* Temperatures (Open-Meteo) */
+const CITIES=[['Calgary',51.05,-114.07],['Seattle',47.61,-122.33],['Portland',45.52,-122.68],['Spokane',47.66,-117.43],['Boise',43.62,-116.2],['Billings',45.78,-108.5],['Rapid City',44.08,-103.23],['Salt Lake City',40.76,-111.89],['Denver',39.74,-104.99],['Winnipeg',49.9,-97.14],['Fargo',46.88,-96.79],['Sioux Falls',43.55,-96.73],['Omaha',41.26,-95.93],['Kansas City',39.1,-94.58],['Oklahoma City',35.47,-97.52],['Dallas',32.78,-96.8],['Houston',29.76,-95.37],['Duluth',46.79,-92.1],['Chicago',41.88,-87.63],['Detroit',42.33,-83.05],['Nashville',36.16,-86.78],['Charlotte',35.23,-80.84],['Jackson',32.3,-90.18],['Jacksonville',30.33,-81.66],['Miami',25.76,-80.19],['New York',40.71,-74],['Montreal',45.5,-73.57],['Halifax',44.65,-63.57],['Los Angeles',34.05,-118.24],['San Jose',37.34,-121.89],['Phoenix',33.45,-112.07],['El Paso',31.76,-106.49]];
+const tempLayer=L.layerGroup();let tempsAt=0,wasTm=false;
+async function showTemps(on){
+  if(!on){map.removeLayer(tempLayer);return}
+  tempLayer.addTo(map);
+  if(Date.now()-tempsAt<600000)return;tempsAt=Date.now();
+  try{
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+CITIES.map(c=>c[1]).join()+'&longitude='+CITIES.map(c=>c[2]).join()+'&current=temperature_2m&temperature_unit=fahrenheit';
+    const r=await (await fetch(u)).json(),arr=Array.isArray(r)?r:[r];
+    tempLayer.clearLayers();
+    arr.forEach((d,i)=>{const c=CITIES[i];L.marker([c[1],c[2]],{interactive:false,icon:L.divIcon({className:'',iconSize:[100,40],iconAnchor:[50,20],html:'<div class="tmpm">'+Math.round(d.current.temperature_2m)+'°<small>'+c[0]+'</small></div>'})}).addTo(tempLayer)});
+  }catch(e){tempsAt=0}
+}
+
+/* Radar / models */
 let mode='mrms';
+const pad4=n=>String(n).padStart(4,'0');
 function radarUrl(){
   const t='?t='+Math.floor(Date.now()/120000);
   if(mode==='mrms')return IEM+'q2-hsr/{z}/{x}/{y}.png'+t;
+  if(mode==='model'){const m=$('mp').value;
+    return m.startsWith('hrrr')?IEM+m+'-F'+pad4($('mh').value*60)+'-0/{z}/{x}/{y}.png'+t:IEM+m+'/{z}/{x}/{y}.png'+t}
   const s=($('site').value||'GSP').toUpperCase();
   return IEM+'ridge::'+s+'-'+$('prod').value+'-0/{z}/{x}/{y}.png'+t;
 }
 function setRadar(){
-  radar.setUrl(radarUrl());
-  $('rs').textContent=mode==='mrms'?'MRMS · IEM q2-hsr composite':'Local · '+$('site').value.toUpperCase()+' '+$('prod').value;
+  const m=$('mp').value,tm=mode==='model'&&m==='temps',hr=mode==='model'&&m.startsWith('hrrr');
+  $('mhw').style.display=hr?'block':'none';$('mhl').textContent='+'+$('mh').value+'h';
+  if(tm){map.removeLayer(radar);showTemps(true);if(!wasTm)map.flyTo([39,-96],4,{duration:3})}
+  else{if(!map.hasLayer(radar))radar.addTo(map);showTemps(false);radar.setUrl(radarUrl())}
+  wasTm=tm;
+  $('rs').textContent=mode==='mrms'?'MRMS · IEM q2-hsr composite':mode==='local'?'Local · '+$('site').value.toUpperCase()+' '+$('prod').value:$('mp').selectedOptions[0].textContent+(hr?' · +'+$('mh').value+'h':'');
 }
-$('bm').onclick=()=>{mode='mrms';$('bm').className='on';$('bl').className='';$('loc').style.display='none';setRadar()};
-$('bl').onclick=()=>{mode='local';$('bl').className='on';$('bm').className='';$('loc').style.display='block';setRadar()};
-$('site').onchange=$('prod').onchange=setRadar;
+function setMode(x){
+  mode=x;['bm','bl','bd'].forEach(i=>$(i).className='');$({mrms:'bm',local:'bl',model:'bd'}[x]).className='on';
+  $('loc').style.display=x==='local'?'block':'none';$('mdl').style.display=x==='model'?'block':'none';setRadar();
+}
+$('bm').onclick=()=>setMode('mrms');$('bl').onclick=()=>setMode('local');$('bd').onclick=()=>setMode('model');
+$('site').onchange=$('prod').onchange=$('mp').onchange=setRadar;
+let mhT;$('mh').oninput=()=>{$('mhl').textContent='+'+$('mh').value+'h';clearTimeout(mhT);mhT=setTimeout(setRadar,250)};
 setRadar();setInterval(setRadar,120000);
 
 /* NWS alerts */
@@ -132,8 +236,8 @@ async function poll(){
     current=(j.features||[]).sort((a,b)=>new Date(b.properties.sent)-new Date(a.properties.sent));
     warnLayer.clearLayers();
     L.geoJSON(current.filter(f=>f.geometry),{style:f=>{const c=colorOf(f.properties.event);return{color:c,weight:3,fillColor:c,fillOpacity:.3}}}).addTo(warnLayer);
-    current.forEach(f=>{if(!seen.has(f.id)){seen.add(f.id);if(!first)announce(f.properties)}});
-    first=false;render();
+    current.forEach(f=>{if(!seen.has(f.id)){seen.add(f.id);if(!first)announce(f.properties,f)}});
+    first=false;render();updCamStats();
   }catch(e){$('sub').textContent='Could not reach api.weather.gov — retrying'}
 }
 function mins(p){return Math.max(0,Math.round((new Date(p.ends||p.expires)-Date.now())/60000))}
@@ -147,11 +251,11 @@ function render(){
   $('area').textContent=p.areaDesc;
   $('sub').textContent='Expires in '+mins(p)+' min · '+(p.senderName||'NWS')+' · '+(idx%current.length+1)+' of '+current.length;
 }
-$('hd').onclick=()=>{idx++;render()};
+$('hd').onclick=()=>{idx++;render();updCamStats();if(current.length)focusAlert(current[idx%current.length])};
 $('af').onchange=()=>{seen.clear();first=true;current=[];idx=0;$('lv').textContent='LOADING';poll()};
 $('tg').onclick=()=>$('ctl').classList.toggle('open');
 let ovT;
-function announce(p){
+function announce(p,f){
   const c=colorOf(p.event||'');
   const ov=$('ov'),inn=ov.firstElementChild;
   inn.style.setProperty('--c1',c);inn.style.setProperty('--c2','color-mix(in srgb,'+c+' 40%,#000)');
@@ -160,11 +264,14 @@ function announce(p){
   $('ovtx').textContent=p.areaDesc+' · until '+new Date(p.ends||p.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   ov.classList.add('show');clearTimeout(ovT);ovT=setTimeout(()=>ov.classList.remove('show'),14000);
   bot.alertUntil=performance.now()+14000;beep();
+  const ctr=focusAlert(f);
+  if(ctr&&$('ca').checked)setTimeout(()=>{const n=nearestCam(ctr);if(n)openCam(n)},5500);
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=d?1100:880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.12,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
-$('test').onclick=()=>announce({event:$('af').selectedOptions[0].textContent.replace(/s$/,''),areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()});
+$('test').onclick=()=>{const f={type:'Feature',geometry:{type:'Polygon',coordinates:[[[-81.5,34.8],[-80.9,34.8],[-80.9,35.1],[-81.5,35.1],[-81.5,34.8]]]},properties:{event:$('af').selectedOptions[0].textContent.replace(/s$/,''),areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()}};
+  L.geoJSON(f,{style:{color:colorOf(f.properties.event),weight:3,fillOpacity:.3}}).addTo(warnLayer);announce(f.properties,f)};
 addEventListener('keydown',e=>{if(e.key==='t'&&document.activeElement.tagName!=='INPUT')$('test').click()});
-poll();setInterval(poll,30000);setInterval(()=>{idx++;render()},8000);
+poll();setInterval(poll,30000);setInterval(()=>{idx++;render();updCamStats()},8000);
 setInterval(()=>$('clk').textContent=new Date().toLocaleString([], {hour:'numeric',minute:'2-digit',weekday:'short',month:'short',day:'numeric'}),1000);
 
 
