@@ -31,7 +31,7 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #ov.show{transform:translateY(0)}
 #ov .in{margin:14px auto 0;width:min(900px,92vw);background:#c4271a;border:3px solid #fff;border-radius:6px;box-shadow:0 0 40px #ff2a1a;display:flex;align-items:stretch;overflow:hidden}
 #ov.show .in{animation:fl 0.9s infinite alternate}
-@keyframes fl{from{background:#c4271a}to{background:#7d120b}}
+@keyframes fl{from{background:var(--c1,#c4271a)}to{background:var(--c2,#7d120b)}}
 #ov .tag{background:#fff;color:#c4271a;font-size:20px;font-weight:700;padding:10px 18px;display:flex;align-items:center;letter-spacing:1px}
 #ov .tx{padding:10px 18px;min-width:0}
 #ov .t1{font-size:38px;font-weight:700;line-height:40px}
@@ -47,23 +47,52 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #bar .cts div{background:#232b3d;border-radius:3px;padding:1px 8px;font-size:13px;font-weight:700;display:flex;justify-content:space-between}
 #bar .cts .cnt{background:#d63a2c;margin:0;font-size:14px}
 #bar .sp{font-size:12px;color:#9aa4b5;padding:2px 0 0}
+#tg{display:none}
+@media(max-width:700px){
+#top{left:8px;right:8px;top:8px;width:auto}
+#top .hd{height:40px;font-size:18px}
+#top .lv{max-width:52%;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+#top .ar{font-size:16px;padding:0 10px}
+#top .sub{font-size:13px;padding:4px 10px}
+#ctl{right:8px;top:88px;width:auto;max-width:calc(100vw - 16px);padding:6px 8px}
+#tg{display:block}
+#cbody{display:none;width:min(260px,80vw)}
+#ctl.open #cbody{display:block}
+#bar{left:8px;right:8px;bottom:8px;width:auto;padding:4px 8px}
+#bar .r1{font-size:15px}#bar .sc{font-size:28px}
+#bot{right:4px;bottom:112px;width:130px;height:165px}
+#ov .t1{font-size:24px;line-height:26px}#ov .t2{font-size:16px}#ov .tag{padding:6px 10px;font-size:16px}
+#test{display:inline-block}
+}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="ov" role="alert"><div class="in"><div class="tag">NEW</div><div class="tx"><div class="t1">TORNADO WARNING ISSUED</div><div class="t2" id="ovtx"></div></div></div></div>
-<div id="top" class="panel"><div class="hd"><div class="lv">TORNADO WARNING</div><div class="ar" id="area">Checking NWS…</div></div><div class="sub" id="sub">Connecting to api.weather.gov</div></div>
+<div id="ov" role="alert"><div class="in"><div class="tag">NEW</div><div class="tx"><div class="t1" id="ovt">TORNADO WARNING ISSUED</div><div class="t2" id="ovtx"></div></div></div></div>
+<div id="top" class="panel"><div class="hd" id="hd"><div class="lv" id="lv">ALERT</div><div class="ar" id="area">Checking NWS…</div></div><div class="sub" id="sub">Connecting to api.weather.gov</div></div>
 <div id="ctl" class="panel">
+<button id="tg">☰ Layers &amp; alerts</button>
+<div id="cbody">
 <h3>RADAR</h3>
 <button id="bm" class="on">MRMS</button><button id="bl">Local radar</button>
 <div id="loc" style="display:none">Site <input id="site" value="GSP" maxlength="3"> <select id="prod"><option value="N0B">Reflectivity</option><option value="N0G">Velocity</option></select></div>
+<h3 style="margin-top:8px">ALERT FOCUS</h3>
+<select id="af" style="max-width:100%">
+<option value="event=Tornado%20Warning" data-s="TORNADO">Tornado Warnings</option>
+<option value="event=Severe%20Thunderstorm%20Warning" data-s="TSTORM">Severe Thunderstorm Warnings</option>
+<option value="event=Flash%20Flood%20Warning,Flood%20Warning" data-s="FLOOD">Flood Warnings</option>
+<option value="event=Winter%20Storm%20Warning,Blizzard%20Warning,Ice%20Storm%20Warning" data-s="WINTER">Winter Warnings</option>
+<option value="event=Tornado%20Watch,Severe%20Thunderstorm%20Watch" data-s="WATCH">Tornado / T-storm Watches</option>
+<option value="event=Special%20Weather%20Statement" data-s="STMT">Special Weather Statements</option>
+<option value="severity=Extreme,Severe" data-s="ALERTS">All Severe &amp; Extreme</option>
+</select>
 <button id="test">Test alert</button>
 <small id="rs">MRMS · IEM q2-hsr composite</small>
-</div>
+</div></div>
 <canvas id="bot" width="300" height="380" aria-label="MaximusBot"></canvas>
 <div id="bar" class="panel"><div class="r1"><span>MAXIMUSBOT · UNITED STATES</span><span id="clk"></span></div><div class="r2"><div class="m">M</div>
 <div class="wis"><small>WIS WEATHER INTENSITY SCORE</small><span class="sc" id="wsc">--</span><span class="lb" id="wlb"></span><div class="tr"><i id="wbar"></i></div></div>
-<div class="cts"><div class="cnt" id="cnt"><span id="cntn">0</span><span>TORNADO</span></div><div><span id="wsev">0</span><span>SEVERE</span></div><div><span id="wchs">0</span><span>CHASERS</span></div></div></div>
+<div class="cts"><div class="cnt" id="cnt"><span id="cntn">0</span><span id="cntl">TORNADO</span></div><div><span id="wsev">0</span><span>SEVERE</span></div><div><span id="wchs">0</span><span>CHASERS</span></div></div></div>
 <div class="sp" id="wsp">Loading intensity…</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -71,7 +100,7 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 const IEM='https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/';
 const $=id=>document.getElementById(id);
 const map=L.map('map',{zoomControl:false}).setView([35.0,-81.0],8);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
+L.tileLayer('https://api.maptiler.com/maps/01a240ed-b2f5-73ef-8eef-76619c08af91/{z}/{x}/{y}.png?key=eZMNDnQgKv2hW8zBDiaG',{maxZoom:12,attribution:'© MapTiler © OpenStreetMap contributors'}).addTo(map);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 const radar=L.tileLayer('',{opacity:.8,maxZoom:12,attribution:'Radar: Iowa Environmental Mesonet'}).addTo(map);
 const warnLayer=L.layerGroup().addTo(map);
@@ -92,36 +121,48 @@ $('site').onchange=$('prod').onchange=setRadar;
 setRadar();setInterval(setRadar,120000);
 
 /* NWS alerts */
-const seen=new Set();let first=true,current=[];
+const seen=new Set();let first=true,current=[],idx=0;
+const colorOf=e=>/tornado/i.test(e)?'#ff3b2f':/thunderstorm/i.test(e)?'#ffa31a':/flood/i.test(e)?'#2ecc71':/winter|blizzard|ice|snow/i.test(e)?'#5cb8ff':'#f1d64a';
 async function poll(){
   try{
-    const r=await fetch('https://api.weather.gov/alerts/active?event=Tornado%20Warning');
+    const r=await fetch('https://api.weather.gov/alerts/active?status=actual&'+$('af').value);
     const j=await r.json();
-    current=j.features||[];
+    current=(j.features||[]).sort((a,b)=>new Date(b.properties.sent)-new Date(a.properties.sent));
     warnLayer.clearLayers();
-    L.geoJSON(current.filter(f=>f.geometry),{style:{color:'#ff3b2f',weight:3,fillColor:'#c4271a',fillOpacity:.35}}).addTo(warnLayer);
+    L.geoJSON(current.filter(f=>f.geometry),{style:f=>{const c=colorOf(f.properties.event);return{color:c,weight:3,fillColor:c,fillOpacity:.3}}}).addTo(warnLayer);
     current.forEach(f=>{if(!seen.has(f.id)){seen.add(f.id);if(!first)announce(f.properties)}});
     first=false;render();
   }catch(e){$('sub').textContent='Could not reach api.weather.gov — retrying'}
 }
-function mins(p){return Math.max(0,Math.round((new Date(p.expires)-Date.now())/60000))}
+function mins(p){return Math.max(0,Math.round((new Date(p.ends||p.expires)-Date.now())/60000))}
 function render(){
-  $('cntn').textContent=current.length;
-  if(!current.length){$('area').textContent='No active tornado warnings';$('sub').textContent='Updated '+new Date().toLocaleTimeString();return}
-  const p=current[0].properties;
+  const o=$('af').selectedOptions[0];
+  $('cntn').textContent=current.length;$('cntl').textContent=o.dataset.s;
+  const lv=$('lv');
+  if(!current.length){lv.textContent='NO ALERTS';lv.style.background='#3a4560';lv.style.color='#fff';$('area').textContent='None active · '+o.textContent;$('sub').textContent='Updated '+new Date().toLocaleTimeString();return}
+  const p=current[idx%current.length].properties,c=colorOf(p.event);
+  lv.textContent=p.event.toUpperCase();lv.style.background=c;lv.style.color=c==='#f1d64a'?'#111':'#fff';
   $('area').textContent=p.areaDesc;
-  $('sub').textContent='Expires in '+mins(p)+' min · '+(p.senderName||'NWS')+(current.length>1?' · +'+(current.length-1)+' more':'');
+  $('sub').textContent='Expires in '+mins(p)+' min · '+(p.senderName||'NWS')+' · '+(idx%current.length+1)+' of '+current.length;
 }
+$('hd').onclick=()=>{idx++;render()};
+$('af').onchange=()=>{seen.clear();first=true;current=[];idx=0;$('lv').textContent='LOADING';poll()};
+$('tg').onclick=()=>$('ctl').classList.toggle('open');
 let ovT;
 function announce(p){
-  $('ovtx').textContent=p.areaDesc+' · until '+new Date(p.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-  $('ov').classList.add('show');clearTimeout(ovT);ovT=setTimeout(()=>$('ov').classList.remove('show'),14000);
+  const c=colorOf(p.event||'');
+  const ov=$('ov'),inn=ov.firstElementChild;
+  inn.style.setProperty('--c1',c);inn.style.setProperty('--c2','color-mix(in srgb,'+c+' 40%,#000)');
+  inn.style.color=c==='#f1d64a'?'#111':'#fff';
+  $('ovt').textContent=(p.event||'ALERT').toUpperCase()+' ISSUED';
+  $('ovtx').textContent=p.areaDesc+' · until '+new Date(p.ends||p.expires).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  ov.classList.add('show');clearTimeout(ovT);ovT=setTimeout(()=>ov.classList.remove('show'),14000);
   bot.alertUntil=performance.now()+14000;beep();
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=d?1100:880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.12,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
-$('test').onclick=()=>announce({areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()});
+$('test').onclick=()=>announce({event:$('af').selectedOptions[0].textContent.replace(/s$/,''),areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()});
 addEventListener('keydown',e=>{if(e.key==='t'&&document.activeElement.tagName!=='INPUT')$('test').click()});
-poll();setInterval(poll,30000);setInterval(render,15000);
+poll();setInterval(poll,30000);setInterval(()=>{idx++;render()},8000);
 setInterval(()=>$('clk').textContent=new Date().toLocaleString([], {hour:'numeric',minute:'2-digit',weekday:'short',month:'short',day:'numeric'}),1000);
 
 
