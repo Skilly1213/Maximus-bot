@@ -97,10 +97,12 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+/* CONFIG: paste your MapTiler key here */
+const MAPTILER_KEY='eZMNDnQgKv2hW8zBDiaG',MAP_ID='01a240ed-b2f5-73ef-8eef-76619c08af91';
 const IEM='https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/';
 const $=id=>document.getElementById(id);
 const map=L.map('map',{zoomControl:false}).setView([35.0,-81.0],8);
-L.tileLayer('https://api.maptiler.com/maps/01a240ed-b2f5-73ef-8eef-76619c08af91/{z}/{x}/{y}.png?key=eZMNDnQgKv2hW8zBDiaG',{maxZoom:12,attribution:'© MapTiler © OpenStreetMap contributors'}).addTo(map);
+L.tileLayer('https://api.maptiler.com/maps/'+MAP_ID+'/{z}/{x}/{y}.png?key='+MAPTILER_KEY,{maxZoom:12,attribution:'© MapTiler © OpenStreetMap contributors'}).addTo(map);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 const radar=L.tileLayer('',{opacity:.8,maxZoom:12,attribution:'Radar: Iowa Environmental Mesonet'}).addTo(map);
 const warnLayer=L.layerGroup().addTo(map);
