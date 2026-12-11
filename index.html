@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>MaximusBot Weather</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link href="https://cdn.maptiler.com/maptiler-sdk-js/v3.8.0/maptiler-sdk.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css?family=Bebas+Neue:400,700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'Barlow Condensed',sans-serif;color:#fff}
@@ -36,7 +37,7 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 #ov .tx{padding:10px 18px;min-width:0}
 #ov .t1{font-size:38px;font-weight:700;line-height:40px}
 #ov .t2{font-size:22px;line-height:24px;opacity:.95}
-.leaflet-container{background:#10161c}
+#top .hd,#ov .t1,#bar .sc,#bar .lb{font-family:'Bebas Neue','Barlow Condensed',sans-serif;font-weight:400;letter-spacing:.5px}
 #bar .wis{flex:1;line-height:20px}
 #bar .wis small{font-size:11px;color:#9aa4b5;display:block}
 #bar .sc{font-size:36px;font-weight:700}
@@ -121,32 +122,49 @@ html,body{margin:0;height:100%;background:#10161c;overflow:hidden;font-family:'B
 <div class="wis"><small>WIS WEATHER INTENSITY SCORE</small><span class="sc" id="wsc">--</span><span class="lb" id="wlb"></span><div class="tr"><i id="wbar"></i></div></div>
 <div class="cts"><div class="cnt" id="cnt"><span id="cntn">0</span><span id="cntl">TORNADO</span></div><div><span id="wsev">0</span><span>SEVERE</span></div><div><span id="wchs">0</span><span>CHASERS</span></div></div></div>
 <div class="sp" id="wsp">Loading intensity…</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.8.0/maptiler-sdk.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
 <script>
-/* CONFIG: paste your MapTiler key here */
-const MAPTILER_KEY='ZyvDVGBEwoLGDri8q3Nb',MAP_ID='01a240ed-b2f5-73ef-8eef-76619c08af91';
 const IEM='https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/';
 const $=id=>document.getElementById(id);
-const map=L.map('map',{zoomControl:false}).setView([35.0,-81.0],8);
-L.tileLayer('https://api.maptiler.com/maps/'+MAP_ID+'/{z}/{x}/{y}.png?key='+MAPTILER_KEY,{maxZoom:12,attribution:'© MapTiler © OpenStreetMap contributors'}).addTo(map);
-L.control.zoom({position:'bottomleft'}).addTo(map);
-const radar=L.tileLayer('',{opacity:.8,maxZoom:12,attribution:'Radar: Iowa Environmental Mesonet'}).addTo(map);
-const warnLayer=L.layerGroup().addTo(map);
+maptilersdk.config.apiKey='CmQHmGrZ2Xo39Iqx78BO';
+const map=new maptilersdk.Map({container:'map',style:'01977485-3327-711a-8309-09c8d9dcc02b',hash:true,maptilerLogo:true,maxPitch:85,language:maptilersdk.Language.STYLE_LOCK,center:[-98.5795,39.8283],zoom:4});
+let ready=false,labelId;
+const emptyFC={type:'FeatureCollection',features:[]};
+map.on('load',()=>{
+  const sy=map.getStyle().layers.find(l=>l.type==='symbol');labelId=sy&&sy.id;
+  map.addSource('radar',{type:'raster',tiles:[radarUrl()],tileSize:256,maxzoom:12,attribution:'Radar: Iowa Environmental Mesonet'});
+  map.addLayer({id:'radar',type:'raster',source:'radar',paint:{'raster-opacity':.8}},labelId);
+  map.addSource('warn',{type:'geojson',data:emptyFC});
+  map.addLayer({id:'warn-fill',type:'fill',source:'warn',paint:{'fill-color':['get','_c'],'fill-opacity':.3}},labelId);
+  map.addLayer({id:'warn-line',type:'line',source:'warn',paint:{'line-color':['get','_c'],'line-width':3}},labelId);
+  map.addSource('cams',{type:'geojson',data:emptyFC});
+  map.addLayer({id:'cams',type:'circle',source:'cams',minzoom:7,paint:{'circle-radius':['case',['get','_u'],8,4],'circle-color':['case',['get','_u'],'#ffb02e','#2f6fe0'],'circle-stroke-color':'#fff','circle-stroke-width':['case',['get','_u'],2,1]}});
+  map.on('click','cams',e=>openCam(e.features[0]));
+  map.on('mouseenter','cams',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','cams',()=>map.getCanvas().style.cursor='');
+  ready=true;setRadar();syncCams();drawWarn();camsToMap();
+});
+function drawWarn(extra){
+  if(!ready)return;
+  const fs=(typeof current==='undefined'?[]:current).concat(extra?[extra]:[]).filter(f=>f.geometry).map(f=>({type:'Feature',geometry:f.geometry,properties:{_c:colorOf(f.properties.event)}}));
+  map.getSource('warn').setData({type:'FeatureCollection',features:fs});
+}
+function bbox(g){let w=180,e=-180,s=90,n=-90;(function k(c){if(typeof c[0]==='number'){w=Math.min(w,c[0]);e=Math.max(e,c[0]);s=Math.min(s,c[1]);n=Math.max(n,c[1])}else c.forEach(k)})(g.coordinates);return[w,s,e,n]}
+const bctr=g=>{const b=bbox(g);return{lng:(b[0]+b[2])/2,lat:(b[1]+b[3])/2}};
+function miles(a,b){const r=x=>x*Math.PI/180,h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lng-a.lng)/2)**2;return 3958.8*2*Math.asin(Math.sqrt(h))}
+
 /* Cameras (scriptkitty relay) */
 const CAM_URL='https://scriptkitty.cafe/relay/atmosx/cameras';
-const camLayer=L.layerGroup(),camR=L.canvas({padding:.5});let cams=[],camHls=null,curCam=null;
-async function loadCams(){
-  try{
-    cams=(await (await fetch(CAM_URL)).json()).features||[];
-    cams.forEach(f=>{const [lng,lat]=f.geometry.coordinates,ch=f.properties.model==='USER';
-      L.circleMarker([lat,lng],{renderer:camR,radius:ch?8:4,color:'#fff',weight:ch?2:1,fillColor:ch?'#ffb02e':'#2f6fe0',fillOpacity:.95}).on('click',()=>openCam(f)).addTo(camLayer)});
-    syncCams();
-  }catch(e){}
+let cams=[],camHls=null,curCam=null;
+async function loadCams(){try{cams=(await (await fetch(CAM_URL)).json()).features||[];camsToMap()}catch(e){}}
+function camsToMap(){
+  if(!ready||!cams.length)return;
+  map.getSource('cams').setData({type:'FeatureCollection',features:cams.map(f=>({type:'Feature',geometry:f.geometry,properties:Object.assign({},f.properties,{_u:f.properties.model==='USER'})}))});
 }
-function syncCams(){const on=$('cc').checked&&map.getZoom()>=7;if(on)camLayer.addTo(map);else map.removeLayer(camLayer)}
-map.on('zoomend',syncCams);$('cc').onchange=syncCams;
+function syncCams(){if(ready)map.setLayoutProperty('cams','visibility',$('cc').checked?'visible':'none')}
+$('cc').onchange=syncCams;
 function openCam(f){
   const p=f.properties,v=$('camv');curCam=f;
   $('camn').textContent=p.name;$('cams').textContent=p.model==='USER'?'STORM CHASER · '+p.source:'TRAFFIC CAMERA';
@@ -164,11 +182,11 @@ const cdir=d=>dirs[Math.round((((d%360)+360)%360)/22.5)%16];
 function bearing(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b.lng-a.lng))*Math.cos(r(b.lat)),x=Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lng-a.lng));return(Math.atan2(y,x)*180/Math.PI+360)%360}
 function updCamStats(){
   if(!curCam)return;
-  const [lng,lat]=curCam.geometry.coordinates,cp=L.latLng(lat,lng);
+  const [lng,lat]=curCam.geometry.coordinates,cp={lat,lng};
   const f=current.length?current[idx%current.length]:null;
   if(!f||!f.geometry){$('cd1').textContent=$('cd2').textContent=$('cd3').textContent='--';$('cd1l').textContent='NO ALERT POLYGON';return}
-  const c=L.geoJSON(f).getBounds().getCenter(),p=f.properties,pr=p.parameters||{};
-  $('cd1').textContent=Math.round(map.distance(c,cp)/1609.34)+' MI '+cdir(bearing(c,cp));
+  const c=bctr(f.geometry),p=f.properties,pr=p.parameters||{};
+  $('cd1').textContent=Math.round(miles(c,cp))+' MI '+cdir(bearing(c,cp));
   $('cd1l').textContent='OF THE '+p.event.toUpperCase();
   $('cd2').textContent=String((pr.tornadoDetection||[])[0]||p.severity||'--').toUpperCase();
   const m=/(\d+)DEG\.\.\.(\d+)KT/.exec((pr.eventMotionDescription||[])[0]||'');
@@ -177,24 +195,25 @@ function updCamStats(){
 function nearestCam(c){let best=null,bd=1e9;cams.forEach(f=>{const [lng,lat]=f.geometry.coordinates,d=Math.abs(lat-c.lat)+Math.abs(lng-c.lng)*.8;if(d<bd){bd=d;best=f}});return bd<1.2?best:null}
 function focusAlert(f){
   if(!f||!f.geometry)return null;
-  const b=L.geoJSON(f).getBounds();
-  map.flyToBounds(b,{duration:5,padding:[90,90],maxZoom:10,easeLinearity:.15});
-  return b.getCenter();
+  const b=bbox(f.geometry);
+  map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{duration:5000,padding:90,maxZoom:10});
+  return bctr(f.geometry);
 }
 loadCams();
 
 /* Temperatures (Open-Meteo) */
 const CITIES=[['Calgary',51.05,-114.07],['Seattle',47.61,-122.33],['Portland',45.52,-122.68],['Spokane',47.66,-117.43],['Boise',43.62,-116.2],['Billings',45.78,-108.5],['Rapid City',44.08,-103.23],['Salt Lake City',40.76,-111.89],['Denver',39.74,-104.99],['Winnipeg',49.9,-97.14],['Fargo',46.88,-96.79],['Sioux Falls',43.55,-96.73],['Omaha',41.26,-95.93],['Kansas City',39.1,-94.58],['Oklahoma City',35.47,-97.52],['Dallas',32.78,-96.8],['Houston',29.76,-95.37],['Duluth',46.79,-92.1],['Chicago',41.88,-87.63],['Detroit',42.33,-83.05],['Nashville',36.16,-86.78],['Charlotte',35.23,-80.84],['Jackson',32.3,-90.18],['Jacksonville',30.33,-81.66],['Miami',25.76,-80.19],['New York',40.71,-74],['Montreal',45.5,-73.57],['Halifax',44.65,-63.57],['Los Angeles',34.05,-118.24],['San Jose',37.34,-121.89],['Phoenix',33.45,-112.07],['El Paso',31.76,-106.49]];
-const tempLayer=L.layerGroup();let tempsAt=0,wasTm=false;
+let tempMk=[],tempsAt=0,wasTm=false;
 async function showTemps(on){
-  if(!on){map.removeLayer(tempLayer);return}
-  tempLayer.addTo(map);
-  if(Date.now()-tempsAt<600000)return;tempsAt=Date.now();
+  tempMk.forEach(m=>m.getElement().style.display=on?'':'none');
+  if(!on||Date.now()-tempsAt<600000)return;tempsAt=Date.now();
   try{
     const u='https://api.open-meteo.com/v1/forecast?latitude='+CITIES.map(c=>c[1]).join()+'&longitude='+CITIES.map(c=>c[2]).join()+'&current=temperature_2m&temperature_unit=fahrenheit';
     const r=await (await fetch(u)).json(),arr=Array.isArray(r)?r:[r];
-    tempLayer.clearLayers();
-    arr.forEach((d,i)=>{const c=CITIES[i];L.marker([c[1],c[2]],{interactive:false,icon:L.divIcon({className:'',iconSize:[100,40],iconAnchor:[50,20],html:'<div class="tmpm">'+Math.round(d.current.temperature_2m)+'°<small>'+c[0]+'</small></div>'})}).addTo(tempLayer)});
+    tempMk.forEach(m=>m.remove());tempMk=[];
+    arr.forEach((d,i)=>{const c=CITIES[i],el=document.createElement('div');el.className='tmpm';
+      el.innerHTML=Math.round(d.current.temperature_2m)+'°<small>'+c[0]+'</small>';
+      tempMk.push(new maptilersdk.Marker({element:el}).setLngLat([c[2],c[1]]).addTo(map))});
   }catch(e){tempsAt=0}
 }
 
@@ -212,10 +231,11 @@ function radarUrl(){
 function setRadar(){
   const m=$('mp').value,tm=mode==='model'&&m==='temps',hr=mode==='model'&&m.startsWith('hrrr');
   $('mhw').style.display=hr?'block':'none';$('mhl').textContent='+'+$('mh').value+'h';
-  if(tm){map.removeLayer(radar);showTemps(true);if(!wasTm)map.flyTo([39,-96],4,{duration:3})}
-  else{if(!map.hasLayer(radar))radar.addTo(map);showTemps(false);radar.setUrl(radarUrl())}
-  wasTm=tm;
   $('rs').textContent=mode==='mrms'?'MRMS · IEM q2-hsr composite':mode==='local'?'Local · '+$('site').value.toUpperCase()+' '+$('prod').value:$('mp').selectedOptions[0].textContent+(hr?' · +'+$('mh').value+'h':'');
+  if(!ready)return;
+  if(tm){map.setLayoutProperty('radar','visibility','none');showTemps(true);if(!wasTm)map.flyTo({center:[-96,39],zoom:4,duration:3000})}
+  else{map.setLayoutProperty('radar','visibility','visible');showTemps(false);map.getSource('radar').setTiles([radarUrl()])}
+  wasTm=tm;
 }
 function setMode(x){
   mode=x;['bm','bl','bd'].forEach(i=>$(i).className='');$({mrms:'bm',local:'bl',model:'bd'}[x]).className='on';
@@ -234,8 +254,7 @@ async function poll(){
     const r=await fetch('https://api.weather.gov/alerts/active?status=actual&'+$('af').value);
     const j=await r.json();
     current=(j.features||[]).sort((a,b)=>new Date(b.properties.sent)-new Date(a.properties.sent));
-    warnLayer.clearLayers();
-    L.geoJSON(current.filter(f=>f.geometry),{style:f=>{const c=colorOf(f.properties.event);return{color:c,weight:3,fillColor:c,fillOpacity:.3}}}).addTo(warnLayer);
+    drawWarn();
     current.forEach(f=>{if(!seen.has(f.id)){seen.add(f.id);if(!first)announce(f.properties,f)}});
     first=false;render();updCamStats();
   }catch(e){$('sub').textContent='Could not reach api.weather.gov — retrying'}
@@ -269,7 +288,7 @@ function announce(p,f){
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=d?1100:880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.12,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
 $('test').onclick=()=>{const f={type:'Feature',geometry:{type:'Polygon',coordinates:[[[-81.5,34.8],[-80.9,34.8],[-80.9,35.1],[-81.5,35.1],[-81.5,34.8]]]},properties:{event:$('af').selectedOptions[0].textContent.replace(/s$/,''),areaDesc:'York County, SC',expires:new Date(Date.now()+17*60000).toISOString()}};
-  L.geoJSON(f,{style:{color:colorOf(f.properties.event),weight:3,fillOpacity:.3}}).addTo(warnLayer);announce(f.properties,f)};
+  drawWarn(f);announce(f.properties,f)};
 addEventListener('keydown',e=>{if(e.key==='t'&&document.activeElement.tagName!=='INPUT')$('test').click()});
 poll();setInterval(poll,30000);setInterval(()=>{idx++;render();updCamStats()},8000);
 setInterval(()=>$('clk').textContent=new Date().toLocaleString([], {hour:'numeric',minute:'2-digit',weekday:'short',month:'short',day:'numeric'}),1000);
